@@ -140,17 +140,9 @@ export const Search = {
                 ? 'search-medium'
                 : this.$props.icon;
 
-        if (hasAttr(this.$el, 'aria-label')) {
-            return;
-        }
-
-        if (isToggle) {
-            this.$el.ariaLabel = this.t('toggle');
-        } else {
-            const button = this.$el.closest('a,button');
-            if (button) {
-                button.ariaLabel = this.t('submit');
-            }
+        const target = isToggle ? this.$el : this.$el.closest('a,button');
+        if (target && !hasAttr(target, 'aria-label')) {
+            target.ariaLabel = this.t(isToggle ? 'toggle' : 'submit');
         }
     },
 };
@@ -259,7 +251,7 @@ function install(UIkit) {
         if (UIkit._initialized) {
             apply(document.body, (el) =>
                 each(UIkit.getComponents(el), (cmp) => {
-                    cmp.$options.isIcon && cmp.icon in added && cmp.$reset();
+                    cmp.$options.isIcon && (aliases[cmp.icon] || cmp.icon) in added && cmp.$reset();
                 }),
             );
         }
@@ -275,9 +267,7 @@ function getIcon(icon) {
         return null;
     }
 
-    if (!parsed[icon]) {
-        parsed[icon] = parseSVG(icons[applyRtl(icon)] || icons[icon]);
-    }
+    parsed[icon] ||= parseSVG(icons[applyRtl(icon)] || icons[icon]);
 
     return parsed[icon].cloneNode(true);
 }

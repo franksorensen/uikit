@@ -132,7 +132,7 @@ export default {
             },
 
             write({ columns, scrolled, scrollColumns, translates }) {
-                if (!scrolled && !translates) {
+                if (scrolled === false && !translates) {
                     return;
                 }
 
@@ -201,8 +201,6 @@ function transpose(rows) {
 }
 
 function push(array, index, value) {
-    if (!array[index]) {
-        array[index] = [];
-    }
+    array[index] ||= [];
     array[index].push(value);
 }

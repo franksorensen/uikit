@@ -1,4 +1,14 @@
-import { addClass, attr, css, includes, isTag, memoize, once, removeAttr } from 'uikit-util';
+import {
+    addClass,
+    attr,
+    css,
+    hasAttr,
+    includes,
+    isTag,
+    memoize,
+    once,
+    removeAttr,
+} from 'uikit-util';
 import { mutation } from '../api/observables';
 import Svg, { parseSVG } from '../mixin/svg';
 import { getMaxPathLength } from '../util/svg';
@@ -51,7 +61,11 @@ export default {
     methods: {
         async getSvg() {
             if (isTag(this.$el, 'img') && !this.$el.complete && this.$el.loading === 'lazy') {
-                await new Promise((resolve) => once(this.$el, 'load', resolve));
+                await new Promise((resolve, reject) =>
+                    once(this.$el, 'load error', (event) =>
+                        event.type === 'load' ? resolve() : reject(event),
+                    ),
+                );
             }
 
             return parseSVG(await loadSVG(this.src), this.icon) || Promise.reject('SVG not found.');
@@ -60,7 +74,7 @@ export default {
 };
 
 function applyAttributes(el) {
-    const { $el } = this;
+    const { $el, attributes } = this;
 
     addClass(el, attr($el, 'class'), 'uk-svg');
 
@@ -69,12 +83,22 @@ function applyAttributes(el) {
         css(el, prop, css($el, prop));
     }
 
-    for (const attribute in this.attributes) {
-        const [prop, value] = this.attributes[attribute].split(':', 2);
+    for (const attribute in attributes) {
+        const [prop, value] = attributes[attribute].split(':', 2);
         attr(el, prop, value);
     }
 
-    el.ariaHidden = this.$el.ariaHidden;
+    el.ariaHidden ||= $el.ariaHidden;
+
+    if (!el.ariaHidden) {
+        el.ariaLabel ||= $el.ariaLabel || $el.alt || null;
+
+        if (el.ariaLabel) {
+            el.role ||= 'img';
+        } else if (hasAttr($el, 'alt')) {
+            el.ariaHidden = true;
+        }
+    }
 
     if (!this.$el.id) {
         removeAttr(el, 'id');
@@ -84,7 +108,7 @@ function applyAttributes(el) {
 const loadSVG = memoize(async (src) => {
     if (src) {
         const response = await fetch(src);
-        if (response.headers.get('Content-Type') === 'image/svg+xml') {
+        if (/^image\/svg\+xml\s*(;|$)/i.test(response.headers.get('Content-Type'))) {
             return response.text();
         }
     }
